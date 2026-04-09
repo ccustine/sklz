@@ -1,3 +1,6 @@
+// Copyright 2026 Metastacks LLC
+// SPDX-License-Identifier: Apache-2.0
+
 //! CLI output formatting - replicates @clack/prompts style output.
 //! Uses raw ANSI escape codes for 256-color support.
 

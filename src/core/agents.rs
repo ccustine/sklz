@@ -1,3 +1,6 @@
+// Copyright 2026 Metastacks LLC
+// SPDX-License-Identifier: Apache-2.0
+
 use std::path::PathBuf;
 
 /// Get home directory, respecting $HOME env var (unlike dirs::home_dir on macOS).

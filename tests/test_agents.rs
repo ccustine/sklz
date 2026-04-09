@@ -1,3 +1,6 @@
+// Copyright 2026 Metastacks LLC
+// SPDX-License-Identifier: Apache-2.0
+
 use sklz::core::agents::{get_builtin_agents, get_all_agents};
 
 #[test]

@@ -1,3 +1,6 @@
+// Copyright 2026 Metastacks LLC
+// SPDX-License-Identifier: Apache-2.0
+
 //! Bottom status bar showing installed count, agents detected.
 
 use ratatui::layout::Rect;

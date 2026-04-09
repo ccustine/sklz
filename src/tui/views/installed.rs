@@ -1,3 +1,6 @@
+// Copyright 2026 Metastacks LLC
+// SPDX-License-Identifier: Apache-2.0
+
 //! Browse installed skills with list + detail pane (50/50 split).
 
 use ratatui::crossterm::event::KeyCode;

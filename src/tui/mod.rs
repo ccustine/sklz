@@ -1,3 +1,6 @@
+// Copyright 2026 Metastacks LLC
+// SPDX-License-Identifier: Apache-2.0
+
 //! Ratatui-based terminal user interface for sklz.
 //!
 //! The TUI launches when `sklz` is run with no arguments in an

@@ -1,3 +1,6 @@
+// Copyright 2026 Metastacks LLC
+// SPDX-License-Identifier: Apache-2.0
+
 use sklz::core::lock::{
     GlobalLockFile, GlobalSkillEntry, LocalLockFile, LocalSkillEntry,
     read_global_lock, write_global_lock, read_local_lock, write_local_lock,

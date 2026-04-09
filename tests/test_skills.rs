@@ -1,3 +1,6 @@
+// Copyright 2026 Metastacks LLC
+// SPDX-License-Identifier: Apache-2.0
+
 use sklz::core::skills::discover_skills;
 use tempfile::TempDir;
 use std::fs;

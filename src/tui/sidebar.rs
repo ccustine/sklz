@@ -1,3 +1,6 @@
+// Copyright 2026 Metastacks LLC
+// SPDX-License-Identifier: Apache-2.0
+
 //! Collapsible tree sidebar for navigating TUI views.
 
 use ratatui::layout::Rect;

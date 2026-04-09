@@ -1,3 +1,6 @@
+// Copyright 2026 Metastacks LLC
+// SPDX-License-Identifier: Apache-2.0
+
 //! Command palette - fuzzy-match overlay for navigating views.
 //! Triggered by '/' key, renders as a centered popup.
 

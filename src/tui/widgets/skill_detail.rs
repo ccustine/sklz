@@ -1,3 +1,6 @@
+// Copyright 2026 Metastacks LLC
+// SPDX-License-Identifier: Apache-2.0
+
 //! Reusable skill detail renderer for the right pane of list views.
 
 use ratatui::layout::Rect;

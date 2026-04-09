@@ -1,3 +1,6 @@
+// Copyright 2026 Metastacks LLC
+// SPDX-License-Identifier: Apache-2.0
+
 //! Agent configuration view - list detected agents with paths.
 
 use ratatui::crossterm::event::KeyCode;

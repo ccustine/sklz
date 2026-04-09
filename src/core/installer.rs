@@ -1,3 +1,6 @@
+// Copyright 2026 Metastacks LLC
+// SPDX-License-Identifier: Apache-2.0
+
 use anyhow::{Result, bail};
 use std::path::{Path, PathBuf};
 use std::fs;

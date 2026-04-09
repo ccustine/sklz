@@ -1,3 +1,6 @@
+// Copyright 2026 Metastacks LLC
+// SPDX-License-Identifier: Apache-2.0
+
 //! Search input + results view. Search for skills to install.
 
 use ratatui::crossterm::event::KeyCode;

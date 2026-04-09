@@ -1,3 +1,6 @@
+// Copyright 2026 Metastacks LLC
+// SPDX-License-Identifier: Apache-2.0
+
 //! List outdated skills. u to update one, U to update all.
 
 use ratatui::crossterm::event::KeyCode;

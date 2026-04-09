@@ -48,4 +48,4 @@ This project is inspired by and compatible with the [vercel-labs/skills](https:/
 
 ## License
 
-[MIT](LICENSE)
+[Apache License 2.0](LICENSE)

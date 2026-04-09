@@ -1,3 +1,6 @@
+// Copyright 2026 Metastacks LLC
+// SPDX-License-Identifier: Apache-2.0
+
 use clap::Parser;
 use std::io::IsTerminal;
 use std::process;

@@ -2,7 +2,7 @@
 name = "sklz"
 version = "0.1.1"
 edition = "2024"
-license = "MIT"
+license = "Apache-2.0"
 description = "Agent Skills Manager - The open agent skills ecosystem"
 authors = ["Chris Custine"]
 repository = "https://github.com/ccustine/sklz"
