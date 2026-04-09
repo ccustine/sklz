@@ -1,0 +1,21 @@
+# Build artifacts
+target/
+
+# Environment and secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Transient/debug output
+tmp/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
