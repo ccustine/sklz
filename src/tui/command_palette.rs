@@ -27,6 +27,8 @@ const ALL_VIEWS: &[(&str, ActiveView)] = &[
     ("Updates", ActiveView::Updates),
     ("Security", ActiveView::Security),
     ("Agents", ActiveView::Agents),
+    ("Plugins", ActiveView::Plugins),
+    ("Inventory", ActiveView::Inventory),
 ];
 
 pub struct CommandPalette {

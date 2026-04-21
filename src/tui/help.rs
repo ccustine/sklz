@@ -48,7 +48,7 @@ impl HelpOverlay {
             binding("?", "Toggle this help"),
             binding("/", "Open command palette"),
             binding("q", "Quit"),
-            binding("1-2", "Jump to sidebar section (when sidebar focused)"),
+            binding("1-3", "Jump to sidebar section (when sidebar focused)"),
             Line::from(""),
             section("Sidebar"),
             binding("j/k", "Move up/down"),

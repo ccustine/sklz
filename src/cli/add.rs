@@ -457,6 +457,68 @@ pub async fn run_add(opts: AddOptions) -> Result<()> {
         write_local_lock(&local_lock_path, &local_lock)?;
     }
 
+    // Check for skill-plugin overlap: warn if a just-installed skill name
+    // matches a skill already provided by an installed plugin
+    let installed_skill_names: Vec<String> = filtered.iter()
+        .map(|s| sanitize_name(&s.meta.name))
+        .collect();
+
+    // First check the global lock's plugin registry
+    for (_, plugin_entry) in &global_lock.plugins {
+        for plugin_skill in &plugin_entry.components.skills {
+            if installed_skill_names.contains(plugin_skill) {
+                output::warn(&format!(
+                    "Skill '{}' is also provided by plugin '{}'. The plugin version may take precedence.",
+                    plugin_skill, plugin_entry.name
+                ));
+            }
+        }
+    }
+
+    // Also scan Claude Code profiles for plugin-provided skills on the filesystem
+    {
+        let profiles = crate::core::claude_plugins::discover_profiles();
+        for profile in &profiles {
+            let local_dir = profile.plugin_local_dir();
+            let cache_dir = profile.plugin_cache_dir();
+
+            for plugins_dir in [&local_dir, &cache_dir] {
+                if !plugins_dir.exists() {
+                    continue;
+                }
+                if let Ok(entries) = std::fs::read_dir(plugins_dir) {
+                    for entry in entries.flatten() {
+                        let plugin_path = entry.path();
+                        if !plugin_path.is_dir() {
+                            continue;
+                        }
+                        let plugin_name = entry.file_name().to_string_lossy().to_string();
+                        let skills_subdir = plugin_path.join("skills");
+                        if !skills_subdir.is_dir() {
+                            continue;
+                        }
+                        if let Ok(skill_entries) = std::fs::read_dir(&skills_subdir) {
+                            for skill_entry in skill_entries.flatten() {
+                                let skill_name = skill_entry.file_name().to_string_lossy().to_string();
+                                // Only warn if not already warned via lock file check above
+                                if installed_skill_names.contains(&skill_name)
+                                    && !global_lock.plugins.values().any(|p| {
+                                        p.name == plugin_name && p.components.skills.contains(&skill_name)
+                                    })
+                                {
+                                    output::warn(&format!(
+                                        "Skill '{}' is also provided by plugin '{}'. The plugin version may take precedence.",
+                                        skill_name, plugin_name
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     println!();
     output::outro("Review skills before use; they run with full agent permissions.");
 

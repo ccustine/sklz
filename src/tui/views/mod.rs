@@ -8,6 +8,8 @@ pub mod add;
 pub mod updates;
 pub mod security;
 pub mod agents;
+pub mod plugins;
+pub mod inventory;
 
 /// Which view is displayed in the main panel.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -17,4 +19,6 @@ pub enum ActiveView {
     Updates,
     Security,
     Agents,
+    Plugins,
+    Inventory,
 }

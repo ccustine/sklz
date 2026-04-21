@@ -7,13 +7,13 @@ use std::path::PathBuf;
 use crate::cli::output;
 use crate::core::agents::{get_all_agents, validate_agent_names, AgentConfig};
 use crate::core::installer::{list_installed_skills, list_plugin_skills};
+use crate::core::lock::{read_global_lock, global_lock_path};
 
 #[derive(Debug)]
 struct InstalledSkill {
     name: String,
     canonical_path: PathBuf,
     agents: Vec<String>,
-    #[allow(dead_code)]
     plugin_name: Option<String>,
 }
 
@@ -126,6 +126,20 @@ pub fn run_list(global: bool, agent_filter: &[String], json: bool) -> Result<()>
         }
     }
 
+    // Enrich plugin_name from the global lock file for skills that don't
+    // already have it set from filesystem discovery
+    if let Ok(global_lock) = read_global_lock(&global_lock_path()) {
+        for (skill_name, entry) in &mut skills_map {
+            if entry.plugin_name.is_none() {
+                if let Some(lock_entry) = global_lock.skills.get(skill_name) {
+                    if lock_entry.plugin_name.is_some() {
+                        entry.plugin_name = lock_entry.plugin_name.clone();
+                    }
+                }
+            }
+        }
+    }
+
     if skills_map.is_empty() {
         if global {
             println!("No global skills found.");
@@ -156,9 +170,14 @@ fn print_table(skills: &[InstalledSkill], global: bool) -> Result<()> {
 
     for skill in skills {
         let short_path = output::shorten_path(&skill.canonical_path);
+        let plugin_badge = match &skill.plugin_name {
+            Some(name) => format!(" {}[plugin: {}]{}", output::DIM, name, output::RESET),
+            None => String::new(),
+        };
         println!(
-            "{}{}{} {}{}{}",
+            "{}{}{}{} {}{}{}",
             output::CYAN, skill.name, output::RESET,
+            plugin_badge,
             output::DIM, short_path, output::RESET
         );
 
@@ -181,12 +200,16 @@ fn print_table(skills: &[InstalledSkill], global: bool) -> Result<()> {
 fn print_json(skills: &[InstalledSkill], global: bool) -> Result<()> {
     let scope = if global { "global" } else { "project" };
     let json_skills: Vec<serde_json::Value> = skills.iter().map(|s| {
-        serde_json::json!({
+        let mut obj = serde_json::json!({
             "name": s.name,
             "path": s.canonical_path.to_string_lossy(),
             "scope": scope,
             "agents": s.agents,
-        })
+        });
+        if let Some(ref plugin) = s.plugin_name {
+            obj["plugin_name"] = serde_json::json!(plugin);
+        }
+        obj
     }).collect();
 
     println!("{}", serde_json::to_string_pretty(&json_skills)?);

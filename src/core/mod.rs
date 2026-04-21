@@ -13,3 +13,5 @@ pub mod lock;
 pub mod security;
 pub mod providers;
 pub mod plugin_manifest;
+pub mod plugin;
+pub mod claude_plugins;

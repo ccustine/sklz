@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-const GLOBAL_LOCK_VERSION: u64 = 3;
+const GLOBAL_LOCK_VERSION: u64 = 4;
 const LOCAL_LOCK_VERSION: u64 = 1;
 
 // --- Global Lock File ---
@@ -17,6 +17,8 @@ const LOCAL_LOCK_VERSION: u64 = 1;
 pub struct GlobalLockFile {
     pub version: u64,
     pub skills: BTreeMap<String, GlobalSkillEntry>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub plugins: BTreeMap<String, GlobalPluginEntry>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dismissed: Option<DismissedPrompts>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -43,6 +45,41 @@ pub struct GlobalSkillEntry {
     pub last_scan_result: Option<String>,
 }
 
+#[derive(Debug, Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalPluginEntry {
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub marketplace: Option<String>,
+    pub source: String,
+    pub source_type: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    pub profile: String,
+    pub install_path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub git_commit_sha: Option<String>,
+    pub installed_at: String,
+    pub updated_at: String,
+    pub components: PluginComponents,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_scan_result: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone, Default)]
+pub struct PluginComponents {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skills: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hooks: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub agents: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mcp_servers: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub commands: Vec<String>,
+}
+
 #[derive(Debug, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct DismissedPrompts {
@@ -55,6 +92,7 @@ impl GlobalLockFile {
         Self {
             version: GLOBAL_LOCK_VERSION,
             skills: BTreeMap::new(),
+            plugins: BTreeMap::new(),
             dismissed: None,
             last_selected_agents: None,
         }
@@ -76,7 +114,7 @@ pub fn read_global_lock(path: &Path) -> Result<GlobalLockFile> {
         .context("Failed to parse global lock file")?;
 
     let version = raw.get("version").and_then(|v| v.as_u64()).unwrap_or(0);
-    if version < GLOBAL_LOCK_VERSION {
+    if version < 3 {
         // Wipe and return fresh (backward incompatible, same as original)
         return Ok(GlobalLockFile::new());
     }

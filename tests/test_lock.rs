@@ -29,7 +29,7 @@ fn test_global_lock_roundtrip() {
 
     write_global_lock(&path, &lock).unwrap();
     let loaded = read_global_lock(&path).unwrap();
-    assert_eq!(loaded.version, 3);
+    assert_eq!(loaded.version, 4);
     assert_eq!(loaded.skills.len(), 1);
     let entry = loaded.skills.get("test-skill").unwrap();
     assert_eq!(entry.source, "owner/repo");
@@ -44,7 +44,7 @@ fn test_global_lock_version_mismatch_resets() {
     // Write a v2 lock file (should be wiped on read)
     std::fs::write(&path, r#"{"version": 2, "skills": {"old": {}}}"#).unwrap();
     let loaded = read_global_lock(&path).unwrap();
-    assert_eq!(loaded.version, 3);
+    assert_eq!(loaded.version, 4);
     assert!(loaded.skills.is_empty());
 }
 

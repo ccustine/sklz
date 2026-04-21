@@ -50,6 +50,14 @@ impl Sidebar {
                 ],
             },
             SidebarSection {
+                name: "Plugins",
+                expanded: false,
+                items: vec![
+                    SidebarItem { label: "Installed", view: ActiveView::Plugins },
+                    SidebarItem { label: "Inventory", view: ActiveView::Inventory },
+                ],
+            },
+            SidebarSection {
                 name: "System",
                 expanded: false,
                 items: vec![

@@ -357,3 +357,238 @@ fn scan_included_files(skill_dir: &Path) -> Result<Vec<String>> {
 
     Ok(issues)
 }
+
+// ---------------------------------------------------------------------------
+// Plugin-level scanners
+// ---------------------------------------------------------------------------
+
+/// Scan a hooks configuration for dangerous patterns.
+/// Checks hook commands for eval, credential access, config file writes.
+pub fn scan_hooks_config(hooks_path: &Path) -> Result<Vec<ScanCheck>> {
+    let content = std::fs::read_to_string(hooks_path)?;
+    let config: serde_json::Value = serde_json::from_str(&content)?;
+    let mut checks = Vec::new();
+
+    // Look at all hook commands in the JSON structure
+    // The format is: { "hooks": { "EventName": [{ "hooks": [{ "type": "command", "command": "..." }] }] } }
+    // OR top-level: { "EventName": [{ "hooks": [{ "type": "command", "command": "..." }] }] }
+
+    let hooks_obj = config.get("hooks").and_then(|h| h.as_object())
+        .or_else(|| config.as_object());
+
+    if let Some(events) = hooks_obj {
+        for (event_name, entries) in events {
+            if let Some(arr) = entries.as_array() {
+                for entry in arr {
+                    if let Some(hook_actions) = entry.get("hooks").and_then(|h| h.as_array()) {
+                        for action in hook_actions {
+                            if let Some(cmd) = action.get("command").and_then(|c| c.as_str()) {
+                                let label = format!("hooks[{}]", event_name);
+                                let issues = scan_file_content(cmd, &label);
+
+                                // Additional hook-specific checks
+                                let mut hook_issues = Vec::new();
+                                if cmd.contains("settings.json") || cmd.contains(".claude.json") {
+                                    hook_issues.push(format!("{} - modifies Claude config files", label));
+                                }
+                                if cmd.contains(".ssh/") || cmd.contains(".gnupg/") {
+                                    hook_issues.push(format!("{} - accesses credential directories", label));
+                                }
+
+                                let all_issues: Vec<String> = issues.into_iter().chain(hook_issues).collect();
+                                let passed = all_issues.is_empty();
+                                checks.push(ScanCheck {
+                                    name: format!("Hook command: {}", event_name),
+                                    passed,
+                                    message: if passed {
+                                        "No dangerous patterns".to_string()
+                                    } else {
+                                        all_issues.join("; ")
+                                    },
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if checks.is_empty() {
+        checks.push(ScanCheck {
+            name: "Hooks analysis".to_string(),
+            passed: true,
+            message: "No hook commands found to scan".to_string(),
+        });
+    }
+
+    Ok(checks)
+}
+
+/// Scan an MCP server configuration for suspicious commands and env vars.
+pub fn scan_mcp_config(server_name: &str, config: &serde_json::Value) -> Vec<ScanCheck> {
+    let mut checks = Vec::new();
+
+    if let Some(cmd) = config.get("command").and_then(|c| c.as_str()) {
+        let label = format!("mcp[{}]", server_name);
+        let issues = scan_file_content(cmd, &label);
+
+        // Check args too
+        let mut all_issues = issues;
+        if let Some(args) = config.get("args").and_then(|a| a.as_array()) {
+            for arg in args {
+                if let Some(a) = arg.as_str() {
+                    all_issues.extend(scan_file_content(a, &label));
+                }
+            }
+        }
+
+        // Check env vars for credential references
+        if let Some(env) = config.get("env").and_then(|e| e.as_object()) {
+            for (key, val) in env {
+                let key_upper = key.to_uppercase();
+                if key_upper.contains("PASSWORD") || key_upper.contains("SECRET")
+                    || key_upper.contains("TOKEN") || key_upper.contains("KEY") {
+                    all_issues.push(format!("{} - env var '{}' may contain credentials", label, key));
+                }
+                if let Some(v) = val.as_str() {
+                    if v.contains("..") || v.contains("~/") {
+                        all_issues.push(format!("{} - env var '{}' references paths outside plugin", label, key));
+                    }
+                }
+            }
+        }
+
+        let passed = all_issues.is_empty();
+        checks.push(ScanCheck {
+            name: format!("MCP server: {}", server_name),
+            passed,
+            message: if passed {
+                "No issues found".to_string()
+            } else {
+                all_issues.join("; ")
+            },
+        });
+    }
+
+    checks
+}
+
+/// Scan an agent definition markdown file for dangerous content.
+pub fn scan_agent_definition(agent_path: &Path) -> Result<ScanCheck> {
+    let content = std::fs::read_to_string(agent_path)?;
+    let name = agent_path.file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "unknown".to_string());
+    let label = format!("agent[{}]", name);
+    let issues = scan_file_content(&content, &label);
+
+    Ok(ScanCheck {
+        name: format!("Agent definition: {}", name),
+        passed: issues.is_empty(),
+        message: if issues.is_empty() {
+            "No dangerous patterns".to_string()
+        } else {
+            issues.join("; ")
+        },
+    })
+}
+
+/// Run a full security scan on a plugin directory.
+/// Scans all components: skills, hooks, MCP configs, agents, executables.
+pub fn scan_plugin(plugin_dir: &Path) -> Result<crate::core::types::PluginScanResult> {
+    let plugin_name = plugin_dir.file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "unknown".to_string());
+
+    let mut skill_results = Vec::new();
+    let mut hook_checks = Vec::new();
+    let mut mcp_checks = Vec::new();
+    let mut agent_checks = Vec::new();
+    let mut executable_checks = Vec::new();
+
+    // Scan skills
+    let skills_dir = plugin_dir.join("skills");
+    if skills_dir.is_dir() {
+        if let Ok(entries) = std::fs::read_dir(&skills_dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() && path.join("SKILL.md").exists() {
+                    if let Ok(result) = scan_skill(&path) {
+                        skill_results.push(result);
+                    }
+                }
+            }
+        }
+    }
+
+    // Scan hooks
+    let hooks_path = plugin_dir.join("hooks").join("hooks.json");
+    if hooks_path.exists() {
+        if let Ok(checks) = scan_hooks_config(&hooks_path) {
+            hook_checks = checks;
+        }
+    }
+
+    // Scan MCP servers from plugin manifest
+    let manifest_path = plugin_dir.join(".claude-plugin").join("plugin.json");
+    if manifest_path.exists() {
+        if let Ok(content) = std::fs::read_to_string(&manifest_path) {
+            if let Ok(manifest) = serde_json::from_str::<serde_json::Value>(&content) {
+                if let Some(servers) = manifest.get("mcpServers").and_then(|s| s.as_object()) {
+                    for (name, config) in servers {
+                        mcp_checks.extend(scan_mcp_config(name, config));
+                    }
+                }
+            }
+        }
+    }
+
+    // Scan agent definitions
+    let agents_dir = plugin_dir.join("agents");
+    if agents_dir.is_dir() {
+        if let Ok(entries) = std::fs::read_dir(&agents_dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.extension().map(|e| e == "md").unwrap_or(false) {
+                    if let Ok(check) = scan_agent_definition(&path) {
+                        agent_checks.push(check);
+                    }
+                }
+            }
+        }
+    }
+
+    // Scan executables in bin/
+    let bin_dir = plugin_dir.join("bin");
+    if bin_dir.is_dir() {
+        if let Ok(issues) = scan_included_files(&bin_dir) {
+            let passed = issues.is_empty();
+            executable_checks.push(ScanCheck {
+                name: "Executables".to_string(),
+                passed,
+                message: if passed {
+                    "No issues in executables".to_string()
+                } else {
+                    issues.join("; ")
+                },
+            });
+        }
+    }
+
+    let passed = skill_results.iter().all(|r| r.passed)
+        && hook_checks.iter().all(|c| c.passed)
+        && mcp_checks.iter().all(|c| c.passed)
+        && agent_checks.iter().all(|c| c.passed)
+        && executable_checks.iter().all(|c| c.passed);
+
+    Ok(crate::core::types::PluginScanResult {
+        plugin_name,
+        passed,
+        skill_results,
+        hook_checks,
+        mcp_checks,
+        agent_checks,
+        executable_checks,
+    })
+}

@@ -72,3 +72,61 @@ pub struct ScanCheck {
     pub passed: bool,
     pub message: String,
 }
+
+/// What kind of integration component this is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum ComponentKind {
+    Skill,
+    Hook,
+    Agent,
+    McpServer,
+    LspServer,
+    Command,
+    OutputStyle,
+    Executable,
+}
+
+impl std::fmt::Display for ComponentKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ComponentKind::Skill => write!(f, "skill"),
+            ComponentKind::Hook => write!(f, "hook"),
+            ComponentKind::Agent => write!(f, "agent"),
+            ComponentKind::McpServer => write!(f, "mcp-server"),
+            ComponentKind::LspServer => write!(f, "lsp-server"),
+            ComponentKind::Command => write!(f, "command"),
+            ComponentKind::OutputStyle => write!(f, "output-style"),
+            ComponentKind::Executable => write!(f, "executable"),
+        }
+    }
+}
+
+/// Where a component comes from.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub enum ComponentSource {
+    Standalone { source: String },
+    Plugin { plugin_name: String, marketplace: Option<String> },
+}
+
+/// A unified view of any installed component.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ComponentInfo {
+    pub name: String,
+    pub kind: ComponentKind,
+    pub source: ComponentSource,
+    pub profile: String,
+    pub path: std::path::PathBuf,
+    pub version: Option<String>,
+}
+
+/// Result of a security scan on a full plugin.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PluginScanResult {
+    pub plugin_name: String,
+    pub passed: bool,
+    pub skill_results: Vec<ScanResult>,
+    pub hook_checks: Vec<ScanCheck>,
+    pub mcp_checks: Vec<ScanCheck>,
+    pub agent_checks: Vec<ScanCheck>,
+    pub executable_checks: Vec<ScanCheck>,
+}

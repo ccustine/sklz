@@ -21,6 +21,8 @@ use super::views::ActiveView;
 use super::views::add::AddView;
 use super::views::agents::AgentsView;
 use super::views::installed::InstalledView;
+use super::views::inventory::InventoryView;
+use super::views::plugins::PluginsView;
 use super::views::security::SecurityView;
 use super::views::updates::UpdatesView;
 
@@ -33,6 +35,8 @@ pub struct App {
     pub updates_view: UpdatesView,
     pub security_view: SecurityView,
     pub agents_view: AgentsView,
+    pub plugins_view: PluginsView,
+    pub inventory_view: InventoryView,
     pub command_palette: CommandPalette,
     pub help_overlay: HelpOverlay,
     pub should_quit: bool,
@@ -55,6 +59,8 @@ impl App {
             updates_view: UpdatesView::new(),
             security_view: SecurityView::new(),
             agents_view,
+            plugins_view: PluginsView::new(),
+            inventory_view: InventoryView::new(),
             command_palette: CommandPalette::new(),
             help_overlay: HelpOverlay::new(),
             should_quit: false,
@@ -127,7 +133,7 @@ impl App {
             KeyCode::Char(c) if c.is_ascii_digit() && c != '0' => {
                 if self.sidebar_focused {
                     let num = c.to_digit(10).unwrap() as usize;
-                    if num <= 2 {
+                    if num <= self.sidebar.sections.len() {
                         self.sidebar.jump_to_section(num);
                     }
                     return;
@@ -161,6 +167,8 @@ impl App {
                 ActiveView::Updates => self.updates_view.handle_key(key),
                 ActiveView::Security => self.security_view.handle_key(key),
                 ActiveView::Agents => self.agents_view.handle_key(key),
+                ActiveView::Plugins => self.plugins_view.handle_key(key),
+                ActiveView::Inventory => self.inventory_view.handle_key(key),
             }
         }
     }
@@ -173,6 +181,8 @@ impl App {
             ActiveView::Updates => self.updates_view.load(),
             ActiveView::Security => self.security_view.load(),
             ActiveView::Agents => self.agents_view.load(),
+            ActiveView::Plugins => self.plugins_view.load(),
+            ActiveView::Inventory => self.inventory_view.load(),
         }
     }
 
@@ -205,6 +215,8 @@ impl App {
             ActiveView::Updates => self.updates_view.render(frame, main),
             ActiveView::Security => self.security_view.render(frame, main),
             ActiveView::Agents => self.agents_view.render(frame, main),
+            ActiveView::Plugins => self.plugins_view.render(frame, main),
+            ActiveView::Inventory => self.inventory_view.render(frame, main),
         }
 
         // Status bar

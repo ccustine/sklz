@@ -11,6 +11,9 @@ pub mod check;
 pub mod update;
 pub mod find;
 pub mod install;
+pub mod inventory;
+pub mod marketplace;
+pub mod plugin_cmd;
 
 use clap::{Parser, Subcommand};
 use std::sync::LazyLock;
@@ -161,6 +164,143 @@ pub enum Command {
         #[arg(short, long)]
         name: Option<String>,
     },
+
+    /// Manage Claude Code plugins
+    #[command(visible_alias = "p")]
+    Plugin {
+        #[command(subcommand)]
+        action: PluginAction,
+    },
+
+    /// Manage plugin marketplaces
+    #[command(visible_alias = "mp")]
+    Marketplace {
+        #[command(subcommand)]
+        action: MarketplaceAction,
+    },
+
+    /// Show all integrations across Claude Code profiles
+    Inventory {
+        /// Filter to a specific profile
+        #[arg(long)]
+        profile: Option<String>,
+
+        /// Machine-readable JSON output
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PluginAction {
+    /// Install a plugin
+    #[command(visible_alias = "a")]
+    Add {
+        /// Source (owner/repo, URL, or local path)
+        source: String,
+
+        /// Target Claude Code profile
+        #[arg(long)]
+        profile: Option<String>,
+
+        /// Skip confirmation prompts
+        #[arg(short, long)]
+        yes: bool,
+
+        /// Skip security scanning
+        #[arg(long)]
+        no_scan: bool,
+    },
+
+    /// Remove an installed plugin
+    #[command(visible_alias = "rm")]
+    Remove {
+        /// Plugin name
+        name: String,
+
+        /// Target Claude Code profile
+        #[arg(long)]
+        profile: Option<String>,
+
+        /// Skip confirmation
+        #[arg(short, long)]
+        yes: bool,
+    },
+
+    /// List installed plugins
+    #[command(visible_alias = "ls")]
+    List {
+        /// Filter to a specific profile
+        #[arg(long)]
+        profile: Option<String>,
+
+        /// Machine-readable JSON output
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Update plugins
+    #[command(visible_alias = "up")]
+    Update {
+        /// Plugin name (updates all if omitted)
+        name: Option<String>,
+
+        /// Target Claude Code profile
+        #[arg(long)]
+        profile: Option<String>,
+    },
+
+    /// Show plugin details
+    Info {
+        /// Plugin name
+        name: String,
+
+        /// Target Claude Code profile
+        #[arg(long)]
+        profile: Option<String>,
+    },
+
+    /// Security scan a plugin
+    Scan {
+        /// Plugin name
+        name: Option<String>,
+
+        /// Target Claude Code profile
+        #[arg(long)]
+        profile: Option<String>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum MarketplaceAction {
+    /// Add a marketplace
+    Add {
+        /// Source (owner/repo or URL)
+        source: String,
+    },
+
+    /// Remove a marketplace
+    Remove {
+        /// Marketplace name
+        name: String,
+    },
+
+    /// List known marketplaces
+    List {
+        /// Machine-readable JSON output
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Browse available plugins in a marketplace
+    Browse {
+        /// Marketplace name (lists all if omitted)
+        name: Option<String>,
+
+        /// Filter by category
+        #[arg(long)]
+        category: Option<String>,
+    },
 }
 
 pub async fn dispatch(cli: SklzCli) -> Result<()> {
@@ -220,6 +360,47 @@ pub async fn dispatch(cli: SklzCli) -> Result<()> {
         }
         Command::Install { source: None, global, agent, yes } => {
             install::run_install_from_lock(global, &agent, yes)
+        }
+        Command::Plugin { action } => {
+            match action {
+                PluginAction::Add { source, profile, yes, no_scan } => {
+                    plugin_cmd::run_plugin_add(&source, profile.as_deref(), yes, no_scan).await
+                }
+                PluginAction::Remove { name, profile, yes } => {
+                    plugin_cmd::run_plugin_remove(&name, profile.as_deref(), yes)
+                }
+                PluginAction::List { profile, json } => {
+                    plugin_cmd::run_plugin_list(profile.as_deref(), json)
+                }
+                PluginAction::Update { name, profile } => {
+                    plugin_cmd::run_plugin_update(name.as_deref(), profile.as_deref()).await
+                }
+                PluginAction::Info { name, profile } => {
+                    plugin_cmd::run_plugin_info(&name, profile.as_deref())
+                }
+                PluginAction::Scan { name, profile } => {
+                    plugin_cmd::run_plugin_scan(name.as_deref(), profile.as_deref())
+                }
+            }
+        }
+        Command::Marketplace { action } => {
+            match action {
+                MarketplaceAction::Add { source } => {
+                    marketplace::run_marketplace_add(&source)
+                }
+                MarketplaceAction::Remove { name } => {
+                    marketplace::run_marketplace_remove(&name)
+                }
+                MarketplaceAction::List { json } => {
+                    marketplace::run_marketplace_list(json)
+                }
+                MarketplaceAction::Browse { name, category } => {
+                    marketplace::run_marketplace_browse(name.as_deref(), category.as_deref())
+                }
+            }
+        }
+        Command::Inventory { profile, json } => {
+            inventory::run_inventory(profile.as_deref(), json)
         }
     }
 }
